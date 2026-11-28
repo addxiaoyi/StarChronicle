@@ -12,4 +12,6 @@ StarCore JAR SHA-256 `2317b0b1b80d6050f082d0abcfecbbde8e59e5a83fc4c0a2e9ed58d002
 
 证据：[摘要](verification/activity-file-source-20261129-summary.json)、[ZIP](verification/activity-file-source-20261129-evidence.zip)，3,953 个成员逐项哈希核对，ZIP SHA-256 `cebfbde5dce287e769f8fe24da8b6c72105b8232a58fb5bb2cb8c505e8697345`。
 
+后续精确提交 CI：[记录](verification/activity-file-ci-20261129.json)显示 Chronicle `a1d3540` 十步成功；StarCore `3c1a358` 四项验证全部 runner_id=0／steps=0，GitHub 明确说明账户付款失败或需提高额度，未运行远端测试。
+
 奖励账本／实际发放与旧 activity_rewards 对账、联盟／文化、领地收益、政策／租赁／军队及叙事 Boss 仍有源码工作。全文件读取和完整终态历史有线性内存／时间成本；超过预算拒绝写入，长期负载未验收。Windows 目录 fsync 不可用时不承诺断电保证。没有启动 Minecraft／Paper／Folia、部署或合并主分支；当前构件的真实玩家、多人／跨区域、MySQL 与第三方组合继续保留实服验收边界。十阶段未完成。
