@@ -1,0 +1,237 @@
+{
+  "server_started": false,
+  "starcore": {
+    "head": "9a32359485c8b5500570889a6c84a81b42807178",
+    "runs": [
+      {
+        "id": 46173931834,
+        "url": "https://github.com/addxiaoyi/starcore/actions/runs/46173931834",
+        "head_sha": "9a32359485c8b5500570889a6c84a81b42807178",
+        "status": "completed",
+        "conclusion": "failure"
+      },
+      {
+        "id": 46173925227,
+        "url": "https://github.com/addxiaoyi/starcore/actions/runs/46173925227",
+        "head_sha": "9a32359485c8b5500570889a6c84a81b42807178",
+        "status": "completed",
+        "conclusion": "failure"
+      }
+    ],
+    "jobs": [
+      {
+        "id": 141068273121,
+        "run_id": 46173931834,
+        "workflow_name": "Build, Test, and Release",
+        "head_branch": "codex/plugin-all-stages-20261125",
+        "run_url": "https://api.github.com/repos/addxiaoyi/starcore/actions/runs/46173931834",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOSubpqc8AAAAg2FMF4Q",
+        "head_sha": "9a32359485c8b5500570889a6c84a81b42807178",
+        "url": "https://api.github.com/repos/addxiaoyi/starcore/actions/jobs/141068273121",
+        "html_url": "https://github.com/addxiaoyi/starcore/actions/runs/46173931834/job/141068273121",
+        "status": "completed",
+        "conclusion": "failure",
+        "created_at": "2026-11-28T18:05:20Z",
+        "started_at": "2026-11-28T18:05:20Z",
+        "completed_at": "2026-11-28T18:05:22Z",
+        "name": "Java 21 full verification",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/addxiaoyi/starcore/check-runs/141068273121",
+        "labels": [
+          "ubuntu-latest"
+        ],
+        "runner_id": 0,
+        "runner_name": "",
+        "runner_group_id": 0,
+        "runner_group_name": ""
+      },
+      {
+        "id": 141068273379,
+        "run_id": 46173931834,
+        "workflow_name": "Build, Test, and Release",
+        "head_branch": "codex/plugin-all-stages-20261125",
+        "run_url": "https://api.github.com/repos/addxiaoyi/starcore/actions/runs/46173931834",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOSubpqc8AAAAg2FMG4w",
+        "head_sha": "9a32359485c8b5500570889a6c84a81b42807178",
+        "url": "https://api.github.com/repos/addxiaoyi/starcore/actions/jobs/141068273379",
+        "html_url": "https://github.com/addxiaoyi/starcore/actions/runs/46173931834/job/141068273379",
+        "status": "completed",
+        "conclusion": "failure",
+        "created_at": "2026-11-28T18:05:21Z",
+        "started_at": "2026-11-28T18:05:21Z",
+        "completed_at": "2026-11-28T18:05:22Z",
+        "name": "Java 25 compatibility",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/addxiaoyi/starcore/check-runs/141068273379",
+        "labels": [
+          "ubuntu-latest"
+        ],
+        "runner_id": 0,
+        "runner_name": "",
+        "runner_group_id": 0,
+        "runner_group_name": ""
+      },
+      {
+        "id": 141068273428,
+        "run_id": 46173931834,
+        "workflow_name": "Build, Test, and Release",
+        "head_branch": "codex/plugin-all-stages-20261125",
+        "run_url": "https://api.github.com/repos/addxiaoyi/starcore/actions/runs/46173931834",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOSubpqc8AAAAg2FMHFA",
+        "head_sha": "9a32359485c8b5500570889a6c84a81b42807178",
+        "url": "https://api.github.com/repos/addxiaoyi/starcore/actions/jobs/141068273428",
+        "html_url": "https://github.com/addxiaoyi/starcore/actions/runs/46173931834/job/141068273428",
+        "status": "completed",
+        "conclusion": "failure",
+        "created_at": "2026-11-28T18:05:21Z",
+        "started_at": "2026-11-28T18:05:21Z",
+        "completed_at": "2026-11-28T18:05:22Z",
+        "name": "Incremental formatting and repository checks",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/addxiaoyi/starcore/check-runs/141068273428",
+        "labels": [
+          "ubuntu-latest"
+        ],
+        "runner_id": 0,
+        "runner_name": "",
+        "runner_group_id": 0,
+        "runner_group_name": ""
+      },
+      {
+        "id": 141068273488,
+        "run_id": 46173931834,
+        "workflow_name": "Build, Test, and Release",
+        "head_branch": "codex/plugin-all-stages-20261125",
+        "run_url": "https://api.github.com/repos/addxiaoyi/starcore/actions/runs/46173931834",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOSubpqc8AAAAg2FMHUA",
+        "head_sha": "9a32359485c8b5500570889a6c84a81b42807178",
+        "url": "https://api.github.com/repos/addxiaoyi/starcore/actions/jobs/141068273488",
+        "html_url": "https://github.com/addxiaoyi/starcore/actions/runs/46173931834/job/141068273488",
+        "status": "completed",
+        "conclusion": "failure",
+        "created_at": "2026-11-28T18:05:21Z",
+        "started_at": "2026-11-28T18:05:21Z",
+        "completed_at": "2026-11-28T18:05:22Z",
+        "name": "MySQL 8.4 migration and economy integration",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/addxiaoyi/starcore/check-runs/141068273488",
+        "labels": [
+          "ubuntu-latest"
+        ],
+        "runner_id": 0,
+        "runner_name": "",
+        "runner_group_id": 0,
+        "runner_group_name": ""
+      },
+      {
+        "id": 141068283284,
+        "run_id": 46173931834,
+        "workflow_name": "Build, Test, and Release",
+        "head_branch": "codex/plugin-all-stages-20261125",
+        "run_url": "https://api.github.com/repos/addxiaoyi/starcore/actions/runs/46173931834",
+        "run_attempt": 1,
+        "node_id": "CR_kwDOSubpqc8AAAAg2FMtlA",
+        "head_sha": "9a32359485c8b5500570889a6c84a81b42807178",
+        "url": "https://api.github.com/repos/addxiaoyi/starcore/actions/jobs/141068283284",
+        "html_url": "https://github.com/addxiaoyi/starcore/actions/runs/46173931834/job/141068283284",
+        "status": "completed",
+        "conclusion": "skipped",
+        "created_at": "2026-11-28T18:05:23Z",
+        "started_at": "2026-11-28T18:05:23Z",
+        "completed_at": "2026-11-28T18:05:22Z",
+        "name": "Publish tagged release",
+        "steps": [],
+        "check_run_url": "https://api.github.com/repos/addxiaoyi/starcore/check-runs/141068283284",
+        "labels": [
+          "ubuntu-latest"
+        ],
+        "runner_id": null,
+        "runner_name": null,
+        "runner_group_id": null,
+        "runner_group_name": null
+      }
+    ],
+    "limitation": "Verification jobs did not start (runner_id=0, steps=[]); annotations endpoint unavailable through connector. No remote test pass is claimed."
+  },
+  "StarChronicle": {
+    "head": "6f23ac5b9b09ececa38f243eefe20e9066effdb3",
+    "run_id": 46174016524,
+    "url": "https://github.com/addxiaoyi/StarChronicle/actions/runs/46174016524",
+    "jobs": [
+      {
+        "id": 141068534454,
+        "name": "verify",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 46174016524,
+        "logs_url": null,
+        "steps": [
+          {
+            "name": "Set up job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 1
+          },
+          {
+            "name": "Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 2
+          },
+          {
+            "name": "Run actions/setup-java@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 3
+          },
+          {
+            "name": "Build and test with the pinned Maven Wrapper",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 4
+          },
+          {
+            "name": "Verify artifact fingerprints and generate the report",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 5
+          },
+          {
+            "name": "Package source, artifacts and actual test reports",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 6
+          },
+          {
+            "name": "Run actions/upload-artifact@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 7
+          },
+          {
+            "name": "Post Run actions/setup-java@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 13
+          },
+          {
+            "name": "Post Run actions/checkout@v4",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 14
+          },
+          {
+            "name": "Complete job",
+            "status": "completed",
+            "conclusion": "success",
+            "number": 15
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -51,6 +51,31 @@ class RuleEngineTest {
         engine.close();engine=null;open(story(StoryDefinition.Scope.WORLD,2,rewards()));
         engine.choose(id,b,"yes",ctx(b,"beta"));assertTrue(engine.instances(a).getFirst().completed());assertEquals("10",engine.facts(a).get("player.honor"));
     }
+    @Test void playerBallotWithdrawalUsesNodeAndRevisionCasRecountsAndSurvivesRestart() {
+        String id=start(StoryDefinition.Scope.WORLD,2);
+        engine.choose(id,a,"yes",ctx(a,"alpha"));
+        var first=engine.playerVoteState(id,ctx(a,"alpha"));
+        assertEquals("yes",first.choiceId());assertEquals(1,first.revision());assertTrue(first.canWithdraw());
+        assertThrows(IllegalStateException.class,()->engine.withdrawPlayerVote(id,a,"stale-node",first.revision(),ctx(a,"alpha")));
+        assertThrows(IllegalStateException.class,()->engine.withdrawPlayerVote(id,a,first.nodeId(),first.revision()+1,ctx(a,"alpha")));
+        engine.close();engine=null;open(story(StoryDefinition.Scope.WORLD,2,rewards()));
+        assertEquals(first,engine.playerVoteState(id,ctx(a,"alpha")));
+        engine.choose(id,b,"yes",ctx(b,"beta"));assertTrue(engine.instances(a).getFirst().completed());
+    }
+    @Test void playerBallotWithdrawalTombstonesVoteAllowsRevoteAndDoesNotResolveOnWithdrawal() {
+        String id=start(StoryDefinition.Scope.WORLD,2);
+        engine.choose(id,a,"yes",ctx(a,"alpha"));var ballot=engine.playerVoteState(id,ctx(a,"alpha"));
+        assertFalse(engine.withdrawPlayerVote(id,a,ballot.nodeId(),ballot.revision(),ctx(a,"alpha")).duplicate());
+        var withdrawn=engine.playerVoteState(id,ctx(a,"alpha"));assertNull(withdrawn.choiceId());assertFalse(withdrawn.canWithdraw());assertEquals(2,withdrawn.revision());
+        assertEquals(0,engine.instances(a).getFirst().votes().size());
+        assertTrue(engine.withdrawPlayerVote(id,a,withdrawn.nodeId(),withdrawn.revision(),ctx(a,"alpha")).duplicate());
+        assertThrows(IllegalStateException.class,()->engine.withdrawPlayerVote(id,a,ballot.nodeId(),ballot.revision(),ctx(a,"alpha")));
+        engine.choose(id,a,"no",ctx(a,"alpha"));var revote=engine.playerVoteState(id,ctx(a,"alpha"));assertEquals("no",revote.choiceId());assertEquals(3,revote.revision());
+        engine.close();engine=null;open(story(StoryDefinition.Scope.WORLD,2,rewards()));
+        assertEquals(revote,engine.playerVoteState(id,ctx(a,"alpha")));
+        engine.choose(id,b,"no",ctx(b,"beta"));assertTrue(engine.instances(a).getFirst().completed());
+        assertEquals("no",engine.recollections(ctx(a,"alpha"),List.of("past.player.choice.test/v1/start")).get("past.player.choice.test/v1/start"));
+    }
     @Test void concurrentSharedVotesProduceOneOutcome() throws Exception {
         String id=start(StoryDefinition.Scope.WORLD,2);
         try(var pool=Executors.newFixedThreadPool(8)) {
