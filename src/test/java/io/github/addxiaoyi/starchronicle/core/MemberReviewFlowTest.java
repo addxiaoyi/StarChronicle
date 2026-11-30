@@ -36,9 +36,14 @@ class MemberReviewFlowTest {
         engine.exitMember(id,"vote",ctx(a,"gamma"));restart();
         for(int n=0;n<3;n++)engine.resumeTriggers(List.of(ctx(a,"gamma")));
         assertTrue(engine.instances(a).isEmpty());assertEquals(MemberReviewLedger.Status.EXITED,engine.memberReview(id,ctx(a,"gamma")).orElseThrow().status());
-        assertEquals(1,count("story_choice_log"));assertEquals("1",engine.facts(a).get("player.honor"));
+        assertEquals(2,count("story_choice_log"));
+        assertEquals("WITHDRAWAL",store.transaction(c->{try(var s=c.createStatement();var r=s.executeQuery("SELECT kind FROM story_choice_log ORDER BY seq DESC LIMIT 1")){assertTrue(r.next());return r.getString(1);}}));
+        assertEquals("2",store.transaction(c->{try(var s=c.createStatement();var r=s.executeQuery("SELECT revision FROM story_choice_log ORDER BY seq DESC LIMIT 1")){assertTrue(r.next());return r.getString(1);}}));
+        assertNull(store.transaction(c->{try(var s=c.createStatement();var r=s.executeQuery("SELECT choice_id FROM story_choice_log ORDER BY seq DESC LIMIT 1")){assertTrue(r.next());return r.getString(1);}}));
+        assertEquals("1",engine.facts(a).get("player.honor"));
         engine.join(id,ctx(a,"gamma"));
         assertEquals("gamma",engine.instances(a).getFirst().members().get(a));
+        assertNull(engine.playerVoteState(id,ctx(a,"gamma")).choiceId());assertEquals(2,engine.playerVoteState(id,ctx(a,"gamma")).revision());
         var review=engine.memberReview(id,ctx(a,"gamma")).orElseThrow();assertEquals("gamma",review.originalNationId());
         assertEquals(MemberReviewLedger.Status.APPROVED,review.status());assertEquals(2,count("story_member_review_log"));
         assertEquals("1",engine.facts(a).get("player.honor"));
@@ -47,12 +52,14 @@ class MemberReviewFlowTest {
     @Test void observedDriftRemovesOnlyLiveBallotAndRequiresExplicitRevalidationAfterReturn(){
         String id=start(StoryDefinition.Scope.WORLD,2);engine.choose(id,a,"vote","yes",ctx(a,"alpha"));
         engine.observeMembers(List.of(ctx(a,"gamma")));engine.observeMembers(List.of(ctx(a,"gamma")));
-        assertEquals(1,count("story_member_review_log"));assertEquals(1,count("story_choice_log"));
+        assertEquals(1,count("story_member_review_log"));assertEquals(2,count("story_choice_log"));
         engine.choose(id,b,"vote","yes",ctx(b,"beta"));assertFalse(engine.instances(b).getFirst().completed());
         assertThrows(SecurityException.class,()->engine.revalidateMember(id,ctx(a,"gamma")));
         restart();assertTrue(engine.availableChoices(id,ctx(a,"alpha")).isEmpty());
         assertThrows(SecurityException.class,()->engine.join(id,ctx(a,"alpha")));
         engine.revalidateMember(id,ctx(a,"alpha"));assertFalse(engine.instances(a).getFirst().votes().containsKey(a));
+        assertNull(engine.playerVoteState(id,ctx(a,"alpha")).choiceId());
+        assertEquals(2,engine.playerVoteState(id,ctx(a,"alpha")).revision());
         engine.choose(id,a,"vote","yes",ctx(a,"alpha"));assertTrue(engine.instances(a).getFirst().completed());
     }
 

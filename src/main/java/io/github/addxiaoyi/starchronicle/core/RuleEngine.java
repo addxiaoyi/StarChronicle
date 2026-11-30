@@ -734,9 +734,9 @@ public final class RuleEngine implements AutoCloseable {
             if (instance.completed()) throw new IllegalStateException("已完成剧情的历史成员不能改写");
             if (expectedNode != null && !instance.node().equals(expectedNode)) throw new IllegalStateException("剧情阶段已改变，请刷新后退出");
             if (!instance.contains(context.playerId())) throw new SecurityException("请先加入剧情");
+            Map<UUID,String> votes = removePersonalBallot(c, instance, context.playerId());
             MemberReviewLedger.exit(c, instance, context.playerId(), "PLAYER_EXIT", clock.instant());
             Map<UUID,String> members = new LinkedHashMap<>(instance.members()); members.remove(context.playerId());
-            Map<UUID,String> votes = new LinkedHashMap<>(instance.votes()); votes.remove(context.playerId());
             save(c, new StoryInstance(instance.id(), instance.definition(), instance.scopeKey(), instance.sourceEventId(),
                     instance.node(), members, votes, instance.choices(), instance.startedAt(), clock.instant(), instance.completed()));
             return new ProcessReport(false, List.of(instanceId), "已退出剧情实例；历史选择保留");
@@ -780,12 +780,24 @@ public final class RuleEngine implements AutoCloseable {
     private void pendingMember(Connection c, StoryInstance instance, UUID player, String observed, String reason) throws Exception {
         if (instance.completed()) return;
         MemberReviewLedger.pending(c, instance, player, observed, reason, clock.instant());
-        // Only the live personal tally changes. Append-only choice evidence and national seats remain intact.
+        // Preserve append-only history while invalidating only the player's current tally.
         if (instance.votes().containsKey(player)) {
-            Map<UUID, String> votes = new LinkedHashMap<>(instance.votes()); votes.remove(player);
+            Map<UUID, String> votes = removePersonalBallot(c, instance, player);
             save(c, new StoryInstance(instance.id(), instance.definition(), instance.scopeKey(), instance.sourceEventId(),
                     instance.node(), instance.members(), votes, instance.choices(), instance.startedAt(), clock.instant(), false));
         }
+    }
+
+    private Map<UUID,String> removePersonalBallot(Connection connection, StoryInstance instance, UUID player)throws Exception {
+        Map<UUID,String> votes = new LinkedHashMap<>(instance.votes());
+        String choice = votes.remove(player);
+        if(choice==null||instance.definition().voteUnit()!=StoryDefinition.VoteUnit.PLAYER)return votes;
+        var ballot=ChoiceLedger.currentBallot(connection,instance.id(),instance.node(),player);
+        if(ballot.isEmpty()||!choice.equals(ballot.get().choiceId()))
+            throw new IllegalStateException("当前个人票与持久票据不一致");
+        PlayerContext pinned=new PlayerContext(player,instance.members().get(player),Map.of(),Set.of());
+        ChoiceLedger.withdrawBallot(connection,instance,pinned,instance.node(),ballot.get().revision(),clock.instant());
+        return votes;
     }
 
     public ProcessReport choose(String instanceId,UUID player,String choiceId,PlayerContext context) {
@@ -826,6 +838,52 @@ public final class RuleEngine implements AutoCloseable {
             enter(c,moved,context);
             return new ProcessReport(false,List.of(i.id()),next.terminal()?"剧情已完成，历史已经保存":"已进入下一阶段");
         });
+    }
+
+    /** Read the caller's evidenced personal ballot for the active pinned node. */
+    public io.github.addxiaoyi.starchronicle.api.PlayerVoteState playerVoteState(String instanceId,PlayerContext context) {
+        Objects.requireNonNull(context);
+        return transaction(c->{
+            StoryInstance instance=require(c,instanceId);
+            requirePlayerVoteActor(c,instance,context);
+            var ballot=ChoiceLedger.currentBallot(c,instance.id(),instance.node(),context.playerId());
+            String stored=instance.votes().get(context.playerId());
+            if(!Objects.equals(stored,ballot.map(ChoiceLedger.Ballot::choiceId).orElse(null)))
+                throw new IllegalStateException("当前个人票与持久票据不一致");
+            return new io.github.addxiaoyi.starchronicle.api.PlayerVoteState(instance.id(),instance.node(),
+                    ballot.map(ChoiceLedger.Ballot::choiceId).orElse(null),ChoiceLedger.currentRevision(c,instance.id(),instance.node(),context.playerId()),ballot.isPresent());
+        });
+    }
+
+    /** Withdraw the caller's current ballot with node and revision compare-and-set tokens. */
+    public ProcessReport withdrawPlayerVote(String instanceId,UUID player,String expectedNode,long expectedRevision,PlayerContext context) {
+        if(!player.equals(context.playerId()))throw new SecurityException("Player context mismatch");
+        if(expectedNode==null||expectedNode.isBlank()||expectedRevision<0)throw new IllegalArgumentException("个人撤票需要当前节点和非负修订号");
+        observeMemberNation(instanceId,context);
+        return transaction(c->{
+            StoryInstance before=require(c,instanceId);
+            if(before.completed())throw new IllegalStateException("剧情已经结束");
+            if(before.definition().voteUnit()!=StoryDefinition.VoteUnit.PLAYER)throw new SecurityException("国家票须使用国家撤票接口");
+            if(!expectedNode.equals(before.node()))throw new IllegalStateException("剧情阶段已改变，请刷新界面");
+            requirePlayerVoteActor(c,before,context);
+            var ballot=ChoiceLedger.currentBallot(c,before.id(),before.node(),player);
+            if(expectedRevision!=ChoiceLedger.currentRevision(c,before.id(),before.node(),player))throw new IllegalStateException("个人票修订号已变化，请刷新后重试");
+            if(ballot.isEmpty())return new ProcessReport(true,List.of(before.id()),"当前阶段没有可撤回的个人票");
+            if(!Objects.equals(before.votes().get(player),ballot.get().choiceId()))throw new IllegalStateException("当前个人票与剧情计数不一致");
+            Instant now=clock.instant();
+            if(!ChoiceLedger.withdrawBallot(c,before,context,before.node(),expectedRevision,now))return new ProcessReport(true,List.of(before.id()),"当前阶段没有可撤回的个人票");
+            Map<UUID,String> votes=new LinkedHashMap<>(before.votes());votes.remove(player);
+            save(c,new StoryInstance(before.id(),before.definition(),before.scopeKey(),before.sourceEventId(),before.node(),before.members(),votes,before.choices(),before.startedAt(),now,false));
+            return new ProcessReport(false,List.of(before.id()),"已撤回个人票；当前法定人数将按剩余选票重新计算");
+        });
+    }
+
+    private void requirePlayerVoteActor(Connection connection,StoryInstance instance,PlayerContext context)throws Exception {
+        if(instance.definition().voteUnit()!=StoryDefinition.VoteUnit.PLAYER)throw new IllegalArgumentException("该实例使用国家投票");
+        if(instance.completed())throw new IllegalStateException("剧情已经结束");
+        if(!instance.contains(context.playerId()))throw new SecurityException("请先加入剧情");
+        if(!Objects.equals(instance.members().get(context.playerId()),context.nationId()))throw new SecurityException("当前国家与剧情成员记录不一致");
+        MemberReviewLedger.requireEligible(connection,instance,context.playerId(),context.nationId(),clock.instant());
     }
 
     /** One native national monitor encloses the complete local transaction. No external

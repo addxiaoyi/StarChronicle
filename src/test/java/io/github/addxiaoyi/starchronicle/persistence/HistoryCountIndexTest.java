@@ -80,7 +80,7 @@ class HistoryCountIndexTest {
             store.transaction(connection->{
                 assertEquals(original,originalRows(connection));assertCanonicalCounts(connection);
                 insert(connection,"two","WAR","north",PLAYER.toString());assertCanonicalCounts(connection);
-                try(var statement=connection.createStatement();var rows=statement.executeQuery("PRAGMA user_version")){assertTrue(rows.next());assertEquals(11,rows.getInt(1));}
+                try(var statement=connection.createStatement();var rows=statement.executeQuery("PRAGMA user_version")){assertTrue(rows.next());assertEquals(12,rows.getInt(1));}
                 return null;
             });
         }

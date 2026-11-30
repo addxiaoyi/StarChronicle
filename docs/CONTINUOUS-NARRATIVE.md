@@ -42,7 +42,7 @@ condition:
 
 | 引用前缀 | 主体与规则 |
 | --- | --- |
-| `past.player.choice.STORY/VERSION/NODE` | 该玩家实际投出的最后有效票；换国后仍属于原玩家 |
+| `past.player.choice.STORY/VERSION/NODE` | 最新已完成实例中该玩家的实际个人票；换国后仍属于原玩家，最新完成实例的撤回不回退到更早实例 |
 | `past.resolution.world.STORY/VERSION/NODE` | WORLD 实例达到法定人数后的共同决议 |
 | `past.resolution.nation.STORY/VERSION/NODE` | 当前真实国家对应 NATION 实例的共同决议 |
 

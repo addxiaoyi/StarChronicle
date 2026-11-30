@@ -311,8 +311,8 @@ class StarCoreProcessingHistoryTest {
             sql(store,"PRAGMA user_version=10");
         }
         try(var store=new SqliteStore(db())) {
-            assertEquals(11,SqliteStore.SCHEMA_VERSION);
-            assertEquals("11",store.transaction(c->{try(var s=c.createStatement();var r=s.executeQuery("PRAGMA user_version")){return r.getString(1);}}));
+            assertEquals(12,SqliteStore.SCHEMA_VERSION);
+            assertEquals("12",store.transaction(c->{try(var s=c.createStatement();var r=s.executeQuery("PRAGMA user_version")){return r.getString(1);}}));
             assertEquals(receiptJson,store.transaction(c->{List<String> rows=new ArrayList<>();try(var s=c.createStatement();var r=s.executeQuery("SELECT json FROM "+receiptTable+" ORDER BY json")){while(r.next())rows.add(r.getString(1));}return SqliteStore.json(rows);}));
             assertEquals(contributionsJson,SqliteStore.json(engine(store).contributions(null,null,0,100)));
             store.transaction(c->{try(var s=c.createStatement();var r=s.executeQuery("PRAGMA foreign_key_check")){assertFalse(r.next());}return null;});

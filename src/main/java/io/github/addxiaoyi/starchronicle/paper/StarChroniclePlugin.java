@@ -893,6 +893,8 @@ public final class StarChroniclePlugin extends JavaPlugin implements Listener, C
         @Override public CompletionStage<HistoricalEvaluationReport> evaluateHistorical(String source,String story,String version){return query(()->{var report=engine.evaluateHistorical(source,story,version);permissions=permissionNodes(definitions);return report;});}
         @Override public CompletionStage<ProcessReport> choose(String id,UUID player,String choice){return snapshot(player).thenCompose(context->query(()->{ProcessReport result=engine.choose(id,player,choice,context);deliverPending();return result;}));}
         @Override public CompletionStage<ProcessReport> choose(String id,UUID player,String expected,String choice){return snapshot(player).thenCompose(context->query(()->{ProcessReport result=engine.choose(id,player,expected,choice,context);deliverPending();return result;}));}
+        @Override public CompletionStage<PlayerVoteState> playerVoteState(String id,UUID player){return snapshot(player).thenCompose(context->query(()->engine.playerVoteState(id,context)));}
+        @Override public CompletionStage<ProcessReport> withdrawPlayerVote(String id,UUID player,String expected,long revision){return snapshot(player).thenCompose(context->query(()->engine.withdrawPlayerVote(id,player,expected,revision,context)));}
         @Override public CompletionStage<ProcessReport> nationalVote(String id,UUID player,String expected,long revision,String choice){return nationalSnapshot(player).thenCompose(context->query(()->{ProcessReport result=engine.nationalVote(id,player,expected,revision,choice,context);deliverPending();return result;}));}
         @Override public CompletionStage<ProcessReport> withdrawNationalVote(String id,UUID player,String expected,long revision){return nationalSnapshot(player).thenCompose(context->query(()->{ProcessReport result=engine.withdrawNationalVote(id,player,expected,revision,context);deliverPending();return result;}));}
         @Override public CompletionStage<QuestGateState> questGateState(String id,UUID player){return nationalSnapshot(player).thenCompose(context->query(()->engine.questGateSnapshot(id,context)));}
@@ -987,8 +989,15 @@ public final class StarChroniclePlugin extends JavaPlugin implements Listener, C
                 case "choose"->{if(args.length!=4)throw new IllegalArgumentException("用法: /chronicle choose <实例ID> <当前节点ID> <选项ID>");service.choose(args[1],id,args[2],args[3]).whenComplete((report,error)->{if(error!=null)failure(id,error);else{message(id,report.message());menus.stories(id);}});}
                 case "national"->{if(args.length!=2)throw new IllegalArgumentException("用法: /chronicle national <实例ID>");menus.national(id,args[1]);}
                 case "vote"->{if(args.length!=5)throw new IllegalArgumentException("用法: /chronicle vote <实例ID> <当前节点ID> <国家票修订号> <选项ID>");long revision=nationalRevision(args[3]);nationalResponse(id,args[1],service.nationalVote(args[1],id,args[2],revision,args[4]));}
-                case "withdraw"->{if(args.length!=4)throw new IllegalArgumentException("用法: /chronicle withdraw <实例ID> <当前节点ID> <国家票修订号>");long revision=nationalRevision(args[3]);nationalResponse(id,args[1],service.withdrawNationalVote(args[1],id,args[2],revision));}
-                default->message(id,"/chronicle stories | history [nation 国家ID|player UUID/me] [页] | join 实例ID | review 实例ID | leave 实例ID | reviews | contributions [页] | choose 实例ID 节点ID 选项ID | national 实例ID | vote 实例ID 节点ID 修订号 选项ID | withdraw 实例ID 节点ID 修订号 | epic");
+                case "withdraw"->{if(args.length!=4)throw new IllegalArgumentException("用法: /chronicle withdraw <实例ID> <当前节点ID> <票修订号>");long revision=nationalRevision(args[3]);service.instance(id,args[1]).whenComplete((instance,error)->{
+                    if(error!=null){failure(id,error);return;}
+                    if(instance.isEmpty()){message(id,"只能撤回自己已加入剧情的票。请刷新剧情列表。");return;}
+                    var item=instance.get();CompletionStage<ProcessReport> withdrawal=item.definition().voteUnit()==StoryDefinition.VoteUnit.NATION
+                            ?service.withdrawNationalVote(args[1],id,args[2],revision)
+                            :service.withdrawPlayerVote(args[1],id,args[2],revision);
+                    withdrawal.whenComplete((report,withdrawError)->{if(withdrawError!=null)failure(id,withdrawError);else message(id,report.message());menus.stories(id);});
+                });}
+                default->message(id,"/chronicle stories | history [nation 国家ID|player UUID/me] [页] | join 实例ID | review 实例ID | leave 实例ID | reviews | contributions [页] | choose 实例ID 节点ID 选项ID | national 实例ID | vote 实例ID 节点ID 修订号 选项ID | withdraw 实例ID 节点ID 票修订号 | epic");
             }
         } catch(IllegalArgumentException error){message(id,error.getMessage());}
         return true;

@@ -23,16 +23,52 @@ public final class ChoiceLedger {
                 "seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT NOT NULL UNIQUE,"+
                 "instance_id TEXT NOT NULL REFERENCES instances(id),source_event_id TEXT NOT NULL REFERENCES events(id),"+
                 "story_id TEXT NOT NULL,story_version TEXT NOT NULL,node_id TEXT NOT NULL,"+
-                "kind TEXT NOT NULL CHECK(kind IN ('BALLOT','RESOLUTION')),actor_key TEXT NOT NULL,"+
+                "kind TEXT NOT NULL CHECK(kind IN ('BALLOT','WITHDRAWAL','RESOLUTION')),actor_key TEXT NOT NULL,"+
                 "player_id TEXT,nation_id TEXT NOT NULL,scope_key TEXT NOT NULL,revision INTEGER NOT NULL CHECK(revision>0),"+
-                "choice_id TEXT NOT NULL,chosen_at TEXT,committed_by TEXT,"+
+                "choice_id TEXT,chosen_at TEXT,committed_by TEXT,"+
                 "provenance TEXT NOT NULL CHECK(provenance IN ('LIVE','LEGACY_INSTANCE')),"+
-                "CHECK((kind='BALLOT' AND player_id IS NOT NULL) OR (kind='RESOLUTION' AND player_id IS NULL)),"+
+                "CHECK((kind IN ('BALLOT','WITHDRAWAL') AND player_id IS NOT NULL) OR (kind='RESOLUTION' AND player_id IS NULL)),"+
+                "CHECK((kind='WITHDRAWAL' AND choice_id IS NULL AND provenance='LIVE') OR (kind<>'WITHDRAWAL' AND choice_id IS NOT NULL)),"+
                 "CHECK((provenance='LIVE' AND chosen_at IS NOT NULL AND committed_by IS NOT NULL) OR (provenance='LEGACY_INSTANCE' AND chosen_at IS NULL AND committed_by IS NULL)),"+
                 "UNIQUE(instance_id,node_id,kind,actor_key,revision))");
             s.execute("CREATE INDEX IF NOT EXISTS story_choice_player ON story_choice_log(player_id,story_id,story_version,node_id,kind,seq DESC)");
             s.execute("CREATE INDEX IF NOT EXISTS story_choice_scope ON story_choice_log(scope_key,story_id,story_version,node_id,kind,seq DESC)");
         }
+    }
+
+    /** Rebuilds the v11 table with an explicit player-vote withdrawal tombstone kind. */
+    public static void migrateWithdrawalSupport(Connection connection)throws SQLException {
+        inTransaction(connection);
+        try(var s=connection.createStatement()) {
+            s.execute("ALTER TABLE story_choice_log RENAME TO story_choice_log_v11");
+            s.execute("DROP INDEX IF EXISTS story_choice_player");
+            s.execute("DROP INDEX IF EXISTS story_choice_scope");
+            createChoiceTable(s);
+            s.execute("INSERT INTO story_choice_log(seq,id,instance_id,source_event_id,story_id,story_version,node_id,kind,actor_key,player_id,nation_id,scope_key,revision,choice_id,chosen_at,committed_by,provenance) "+
+                    "SELECT seq,id,instance_id,source_event_id,story_id,story_version,node_id,kind,actor_key,player_id,nation_id,scope_key,revision,choice_id,chosen_at,committed_by,provenance FROM story_choice_log_v11 ORDER BY seq");
+            s.execute("DROP TABLE story_choice_log_v11");
+            createIndexes(s);
+        }
+    }
+
+    private static void createChoiceTable(Statement s)throws SQLException {
+        s.execute("CREATE TABLE story_choice_log("+
+                "seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT NOT NULL UNIQUE,"+
+                "instance_id TEXT NOT NULL REFERENCES instances(id),source_event_id TEXT NOT NULL REFERENCES events(id),"+
+                "story_id TEXT NOT NULL,story_version TEXT NOT NULL,node_id TEXT NOT NULL,"+
+                "kind TEXT NOT NULL CHECK(kind IN ('BALLOT','WITHDRAWAL','RESOLUTION')),actor_key TEXT NOT NULL,"+
+                "player_id TEXT,nation_id TEXT NOT NULL,scope_key TEXT NOT NULL,revision INTEGER NOT NULL CHECK(revision>0),"+
+                "choice_id TEXT,chosen_at TEXT,committed_by TEXT,"+
+                "provenance TEXT NOT NULL CHECK(provenance IN ('LIVE','LEGACY_INSTANCE')),"+
+                "CHECK((kind IN ('BALLOT','WITHDRAWAL') AND player_id IS NOT NULL) OR (kind='RESOLUTION' AND player_id IS NULL)),"+
+                "CHECK((kind='WITHDRAWAL' AND choice_id IS NULL AND provenance='LIVE') OR (kind<>'WITHDRAWAL' AND choice_id IS NOT NULL)),"+
+                "CHECK((provenance='LIVE' AND chosen_at IS NOT NULL AND committed_by IS NOT NULL) OR (provenance='LEGACY_INSTANCE' AND chosen_at IS NULL AND committed_by IS NULL)),"+
+                "UNIQUE(instance_id,node_id,kind,actor_key,revision))");
+    }
+
+    private static void createIndexes(Statement s)throws SQLException {
+        s.execute("CREATE INDEX IF NOT EXISTS story_choice_player ON story_choice_log(player_id,story_id,story_version,node_id,kind,seq DESC)");
+        s.execute("CREATE INDEX IF NOT EXISTS story_choice_scope ON story_choice_log(scope_key,story_id,story_version,node_id,kind,seq DESC)");
     }
 
     /** Imports only surviving legacy snapshots. Original ballot timestamps and intermediate
@@ -102,13 +138,49 @@ public final class ChoiceLedger {
      * changing it appends a revision without erasing the previous committed evidence. */
     public static boolean recordBallot(Connection connection,StoryInstance before,PlayerContext actor,String node,String choice,Instant time)throws SQLException {
         live(connection,before,actor,node,choice,time);requirePlayerVotes(before);long revision=1;
-        try(var s=connection.prepareStatement("SELECT choice_id,revision FROM story_choice_log WHERE instance_id=? AND node_id=? AND kind='BALLOT' AND actor_key=? ORDER BY seq DESC LIMIT 1")) {
+        try(var s=connection.prepareStatement("SELECT kind,choice_id,revision FROM story_choice_log WHERE instance_id=? AND node_id=? AND kind IN ('BALLOT','WITHDRAWAL') AND actor_key=? ORDER BY seq DESC LIMIT 1")) {
             s.setString(1,before.id());s.setString(2,node);s.setString(3,"player:"+actor.playerId());
-            try(var r=s.executeQuery()){if(r.next()){if(choice.equals(r.getString("choice_id")))return false;revision=Math.addExact(r.getLong("revision"),1);}}
+            try(var r=s.executeQuery()){if(r.next()){if("BALLOT".equals(r.getString("kind"))&&choice.equals(r.getString("choice_id")))return false;revision=Math.addExact(r.getLong("revision"),1);}}
         }
         String actorKey="player:"+actor.playerId(),id=RuleEngine.stable("choice-log",before.id(),node,"BALLOT",actorKey,Long.toString(revision));
         insert(connection,id,before,node,choice,"BALLOT",actorKey,actor.playerId(),actor.nationId(),revision,time,actor.playerId(),"LIVE");return true;
     }
+
+    public static Optional<Ballot> currentBallot(Connection connection,String instance,String node,UUID player)throws SQLException {
+        inTransaction(connection);Objects.requireNonNull(player);
+        try(var s=connection.prepareStatement("SELECT kind,choice_id,revision FROM story_choice_log WHERE instance_id=? AND node_id=? AND actor_key=? AND kind IN ('BALLOT','WITHDRAWAL') ORDER BY seq DESC LIMIT 1")) {
+            s.setString(1,instance);s.setString(2,node);s.setString(3,"player:"+player);
+            try(var r=s.executeQuery()) {
+                if(!r.next()||!"BALLOT".equals(r.getString("kind")))return Optional.empty();
+                return Optional.of(new Ballot(r.getString("choice_id"),r.getLong("revision")));
+            }
+        }
+    }
+
+    public static long currentRevision(Connection connection,String instance,String node,UUID player)throws SQLException {
+        inTransaction(connection);Objects.requireNonNull(player);
+        try(var s=connection.prepareStatement("SELECT revision FROM story_choice_log WHERE instance_id=? AND node_id=? AND actor_key=? AND kind IN ('BALLOT','WITHDRAWAL') ORDER BY seq DESC LIMIT 1")) {
+            s.setString(1,instance);s.setString(2,node);s.setString(3,"player:"+player);
+            try(var r=s.executeQuery()){return r.next()?r.getLong(1):0;}
+        }
+    }
+
+    public static boolean withdrawBallot(Connection connection,StoryInstance before,PlayerContext actor,String node,long expectedRevision,Instant time)throws SQLException {
+        live(connection,before,actor,node,null,time);requirePlayerVotes(before);
+        if(expectedRevision<0)throw new IllegalArgumentException("Expected ballot revision cannot be negative");
+        long revision=0;String kind=null;
+        try(var s=connection.prepareStatement("SELECT kind,revision FROM story_choice_log WHERE instance_id=? AND node_id=? AND actor_key=? AND kind IN ('BALLOT','WITHDRAWAL') ORDER BY seq DESC LIMIT 1")) {
+            s.setString(1,before.id());s.setString(2,node);s.setString(3,"player:"+actor.playerId());
+            try(var r=s.executeQuery()){if(r.next()){kind=r.getString("kind");revision=r.getLong("revision");}}
+        }
+        if(expectedRevision!=revision)throw new IllegalStateException("玩家票修订号已变化，请刷新后重试");
+        if(!"BALLOT".equals(kind))return false;
+        long next=Math.addExact(revision,1);String actorKey="player:"+actor.playerId();
+        String id=RuleEngine.stable("choice-log",before.id(),node,"WITHDRAWAL",actorKey,Long.toString(next));
+        insert(connection,id,before,node,null,"WITHDRAWAL",actorKey,actor.playerId(),actor.nationId(),next,time,actor.playerId(),"LIVE");return true;
+    }
+
+    public record Ballot(String choiceId,long revision) {}
 
     /** One immutable shared resolution per instance/node. The current actor's pending vote is
      * included when checking quorum; membership/nationality are checked against the stored before. */
@@ -179,11 +251,12 @@ public final class ChoiceLedger {
             if(personal){if(player==null)continue;subject=player.toString();}
             else if(ref.kind()==StoryDependencies.Kind.WORLD_RESOLUTION)subject="world";
             else {if(nation==null||nation.isBlank())continue;subject="nation:"+nation;}
-            String sql="SELECT l.choice_id,i.id,i.story,i.scope,i.completed,i.json FROM story_choice_log l JOIN instances i ON i.id=l.instance_id WHERE i.completed=1 AND l.story_id=? AND l.story_version=? AND l.node_id=? AND l.kind=? AND "+(personal?"l.player_id=?":"l.scope_key=?")+" ORDER BY l.seq DESC LIMIT 1";
+            String sql="SELECT l.kind,l.choice_id,i.id,i.story,i.scope,i.completed,i.json FROM story_choice_log l JOIN instances i ON i.id=l.instance_id WHERE i.completed=1 AND l.story_id=? AND l.story_version=? AND l.node_id=? AND l.kind "+(personal?"IN ('BALLOT','WITHDRAWAL')":"='RESOLUTION'")+" AND "+(personal?"l.player_id=?":"l.scope_key=?")+" ORDER BY l.seq DESC LIMIT 1";
             try(var s=connection.prepareStatement(sql)) {
-                s.setString(1,ref.storyId());s.setString(2,ref.version());s.setString(3,ref.nodeId());s.setString(4,personal?"BALLOT":"RESOLUTION");s.setString(5,subject);
+                s.setString(1,ref.storyId());s.setString(2,ref.version());s.setString(3,ref.nodeId());s.setString(4,subject);
                 try(var r=s.executeQuery()) {
                     if(r.next()) {
+                        if(personal&&"WITHDRAWAL".equals(r.getString("kind")))continue;
                         StoryInstance stored=SqliteStore.decode(r.getString("json"),StoryInstance.class);
                         metadata(stored,r.getString("id"),r.getString("story"),r.getString("scope"),r.getInt("completed")!=0);
                         if(!ref.storyId().equals(stored.definition().id())||!ref.version().equals(stored.definition().version())
@@ -216,7 +289,10 @@ public final class ChoiceLedger {
     private static void live(Connection connection,StoryInstance before,PlayerContext actor,String node,String choice,Instant time)throws SQLException {
         inTransaction(connection);Objects.requireNonNull(before);Objects.requireNonNull(actor);Objects.requireNonNull(time);
         if(before.completed()||!Objects.equals(before.node(),node))throw new IllegalStateException("Choice is not for the active instance node");
-        validateChoice(before,node,choice);
+        if(choice==null) {
+            if(node==null||!node.matches("[A-Za-z0-9_.-]{1,80}")||!before.definition().nodes().containsKey(node))
+                throw new IllegalArgumentException("Invalid choice node");
+        } else validateChoice(before,node,choice);
         if(!before.contains(actor.playerId()))throw new SecurityException("Choice actor was not an instance member");
         if(!Objects.equals(before.members().get(actor.playerId()),actor.nationId()))throw new SecurityException("Choice actor nationality changed");
         boolean scope=switch(before.definition().scope()) {

@@ -44,7 +44,7 @@ chronicle.choose(instanceId, playerId, renderedNodeId, choiceId);
 
 ## 跨剧情记忆与范围历史
 
-`ChronicleService.recollections(UUID playerId, Collection<String> references)` 用新鲜服务端身份返回最多256个明确请求的历史事实，结果不可变；调用方不能提供国籍或权限。支持旧 `history.TYPE`、新 `chronicle.history.world/nation/player.TYPE` 与 `past.player.choice.STORY/VERSION/NODE`、`past.resolution.world/nation.STORY/VERSION/NODE`。只返回请求且可核验的键；已知主体的显式新计数可以为0，未知主体缺失。`past.*` 只投影已完成实例中的最新提交日志，败方个人票与共同决议分开，未投票者没有个人票。详见 [连续叙事协议](CONTINUOUS-NARRATIVE.md)。
+`ChronicleService.recollections(UUID playerId, Collection<String> references)` 用新鲜服务端身份返回最多256个明确请求的历史事实，结果不可变；调用方不能提供国籍或权限。支持旧 `history.TYPE`、新 `chronicle.history.world/nation/player.TYPE` 与 `past.player.choice.STORY/VERSION/NODE`、`past.resolution.world/nation.STORY/VERSION/NODE`。只返回请求且可核验的键；已知主体的显式新计数可以为0，未知主体缺失。`past.*` 只投影已完成实例中的最新提交日志，败方个人票与共同决议分开，未投票者没有个人票。个人撤回若属于最新已完成实例，则该玩家没有此节点的历史个人选择，不回退到更早完成实例；世界／国家共同决议仍独立投影。详见 [连续叙事协议](CONTINUOUS-NARRATIVE.md)。
 
 ```java
 chronicle.recollections(playerId, List.of(
@@ -255,6 +255,10 @@ schema 5 的版本目录迁移保留原始 JSON／SHA 与来源，新增格式 s
 
 ## 国家席位与修订令牌
 
+`voteUnit: PLAYER` 的界面先读取 `playerVoteState(instanceId, playerId)`，再把其当前 `nodeId` 与 `revision` 原样传给 `withdrawPlayerVote(instanceId, playerId, expectedNode, expectedRevision)`。服务端重新采集玩家身份并复核活动节点、剧情成员／国籍和资格；节点或修订号过期会拒绝，撤票以追加 `WITHDRAWAL` 墓碑与当前计票快照同事务提交，之后可在同节点重新投票。公开实例退出和待复核转换也会撤销当前个人票，但保留历史证据。国家票仍必须使用下方独立国家席位接口，不能跨投票单位互用。
+
+已完成历史查询按对应 story／version／node 中最新完成实例的日志序列投影个人票；若该实例最新动作是个人撤回，则键缺失且不回退到更早完成实例。该语义只影响 `past.player.choice`，不改写共同决议。
+
 `voteUnit: NATION` 使用独立的国家动作账本，一国在一个实例节点只有一席。界面先读取 `nationalState(instanceId, playerId)`，再将该页面的 `nodeId`、`viewerRevision` 原样传给 `nationalVote(instanceId, playerId, expectedNode, expectedRevision, choiceId)` 或 `withdrawNationalVote(instanceId, playerId, expectedNode, expectedRevision)`。旧 `choose` 两个重载拒绝国家表决，不能通过省略令牌绕过CAS。API仅接受玩家UUID，当前国籍和权限由服务收集。
 
 正式代表权由 `NationalVoteAuthority` 提供，内置适配器在实际 StarCore NationModule 的同步边界内验证当前国家持有人。OP、职业、称号和自填facts不能提供代表资格。缺少服务时仍可查看已加入实例的只读票据；提交默认拒绝。已记录票数只代表最近成功核验的投影，下一次提交会重新核验所有计票国家。冻结决议不因后续灭国而重算。
@@ -334,4 +338,4 @@ schema 10 同时保留贸易净贡献和完整资源回执，消费事务提交�
 
 只有带原始 actor 的 COMPLETED 工厂批次产生文明贡献：每种产出资源分别记录原玩家和原国家的精确数量，单位为原生资源名，每种资源有独立幂等操作键。两个主体行供各自查询，不能相加当作全服产量。数量支持正 signed long；系统即时加工、无主体批次和普通资源余额变化不新增文明贡献。初始补读同样建立证据与贡献，但不补发剧情效果。已有援助／贸易贡献不会重复计入。
 
-上游 schema10 与本地已有的资源回执 schema10 冲突；合并版本使用 schema11 新增完整生产回执表，schema10 及更早 Chronicle 拒绝打开升级库。原生的持久工厂恢复还依赖资源数据库、`resource/history`、`resource/processing-history`（含 `runs.sqlite`）与SQL权威标记，需要一起备份／恢复。旧原生版本不理解冻结run和生产日志，不能直接降级运行升级后的状态。
+上游 schema10 与本地已有的资源回执 schema10 冲突；合并版本使用 schema11 新增完整生产回执表，随后 schema12 在选择日志中增加个人撤票墓碑并保留 schema 11 原行。schema10 及更早 Chronicle 拒绝打开升级库；schema11 旧写入器也不能打开 schema12，因为它不能理解撤票状态。原生的持久工厂恢复还依赖资源数据库、`resource/history`、`resource/processing-history`（含 `runs.sqlite`）与SQL权威标记，需要一起备份／恢复。旧原生版本不理解冻结run和生产日志，不能直接降级运行升级后的状态；升级前须正常停服并备份全插件数据目录，回退使用配套旧版备份。

@@ -20,7 +20,7 @@ import java.sql.*;
 public final class SqliteStore implements AutoCloseable {
     // The independent schema-10 writers support different native receipt ledgers. Fence
     // both after combining them, so neither can acknowledge incomplete processing history.
-    public static final int SCHEMA_VERSION=11;
+    public static final int SCHEMA_VERSION=12;
     public static final ObjectMapper JSON=new ObjectMapper().registerModule(new JavaTimeModule())
             .enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS).disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     private final Connection connection;
@@ -77,6 +77,7 @@ public final class SqliteStore implements AutoCloseable {
                 if(oldVersion<3)ChoiceLedger.migrateSnapshots(connection);
                 if(oldVersion<4)DefinitionCatalog.migrateSnapshots(connection);
                 if(oldVersion<5)DefinitionCatalog.migrateCanonicalV2(connection);
+                if(oldVersion<12)ChoiceLedger.migrateWithdrawalSupport(connection);
                 boolean rebuildMembership=InstanceIndex.createSchema(connection);
                 if(oldVersion<8||rebuildMembership)InstanceIndex.rebuild(connection);
                 s.execute("PRAGMA user_version="+SCHEMA_VERSION);

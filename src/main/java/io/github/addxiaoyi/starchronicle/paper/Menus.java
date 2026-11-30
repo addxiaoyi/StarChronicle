@@ -279,6 +279,17 @@ public final class Menus implements Listener {
                         if(choiceError!=null)plugin.failure(viewer,choiceError);else{plugin.message(viewer,report.message());stories(viewer);}
                     }));
                 }
+                if(instance.definition().voteUnit()==StoryDefinition.VoteUnit.PLAYER&&instance.contains(viewer))
+                    plugin.service().playerVoteState(instance.id(),viewer).whenComplete((vote,voteError)->{
+                        if(voteError!=null){plugin.failure(viewer,voteError);return;}
+                        plugin.present(viewer,player->{
+                            if(!player.getOpenInventory().getTopInventory().getHolder().equals(s))return;
+                            if(vote.canWithdraw())put(s,46,Material.BARRIER,"撤回本阶段个人票",List.of("当前选项: "+vote.choiceId(),"当前修订号: "+vote.revision(),"撤回后重新按剩余选票核算法定人数。"),()->plugin.service().withdrawPlayerVote(instance.id(),viewer,vote.nodeId(),vote.revision()).whenComplete((report,withdrawError)->{
+                                if(withdrawError!=null)plugin.failure(viewer,withdrawError);else plugin.message(viewer,report.message());stories(viewer);
+                            }));
+                            player.updateInventory();
+                        });
+                    });
             } else put(s,31,Material.GOLD_INGOT,"此篇历史已落定",List.of("结果与效果收据已持久化。"),null);
             if(instance.contains(viewer))put(s,50,Material.IRON_DOOR,"任务门槛状态",List.of("查看本阶段原生任务与完成记录摘要。","可核对本人的任务，或重试已确认终止的任务。"),()->questGates(viewer,instance.id(),instance.node(),0));
             if(instance.contains(viewer)&&!instance.completed())put(s,48,Material.PLAYER_HEAD,"成员资格与退出",List.of("查看待复核原因、重新核验或退出此剧情。"),()->membership(viewer,instance.id()));

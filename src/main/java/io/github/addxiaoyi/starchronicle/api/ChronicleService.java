@@ -64,6 +64,10 @@ public interface ChronicleService {
     default CompletionStage<HistoricalEvaluationReport> evaluateHistorical(String sourceEventId,String storyId,String expectedVersion){return java.util.concurrent.CompletableFuture.failedFuture(new UnsupportedOperationException("Historical evaluation unavailable"));}
     CompletionStage<ProcessReport> choose(String instanceId, UUID playerId, String choiceId);
     CompletionStage<ProcessReport> choose(String instanceId, UUID playerId, String expectedNode, String choiceId);
+    /** Read the caller's current personal ballot revision for the active node. */
+    default CompletionStage<PlayerVoteState> playerVoteState(String instanceId,UUID playerId){return java.util.concurrent.CompletableFuture.failedFuture(new UnsupportedOperationException("Player ballots unavailable"));}
+    /** Withdraw only the caller's personal ballot using the displayed node and ballot revision. */
+    default CompletionStage<ProcessReport> withdrawPlayerVote(String instanceId,UUID playerId,String expectedNode,long expectedRevision){return java.util.concurrent.CompletableFuture.failedFuture(new UnsupportedOperationException("Player ballot withdrawal unavailable"));}
     /** Current identity is collected by Chronicle. Tokens come from nationalState, never
      * caller-supplied nationality/rank. A stale node or country revision cannot overwrite a vote. */
     default CompletionStage<ProcessReport> nationalVote(String instanceId,UUID playerId,String expectedNode,long expectedRevision,String choiceId){return java.util.concurrent.CompletableFuture.failedFuture(new UnsupportedOperationException("National ballots unavailable"));}

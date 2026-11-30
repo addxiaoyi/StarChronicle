@@ -186,6 +186,24 @@ class ChoiceLedgerTest {
             assertEquals(Map.of(PERSONAL,"yes",WORLD,"yes"),ChoiceLedger.read(connection,a,"river",Set.of(PERSONAL,WORLD)));
         }
     }
+
+    @Test void latestCompletedPersonalWithdrawalMasksEarlierCompletedChoice()throws Exception {
+        try(var connection=fresh()) {
+            resolve(connection,instance("earlier-choice",Scope.WORLD,Map.of(a,"river"),1,"1"),a,"river","yes",now);
+            var later=instance("later-withdrawal",Scope.WORLD,Map.of(a,"river",b,"hill"),1,"1");seed(connection,later);
+            assertTrue(ChoiceLedger.recordBallot(connection,later,actor(a,"river"),"council","no",now.plusSeconds(1)));
+            var voted=state(later,Map.of(a,"no"),Map.of("council/"+a,"no"),false,now.plusSeconds(2));save(connection,voted);
+            assertTrue(ChoiceLedger.withdrawBallot(connection,voted,actor(a,"river"),"council",1,now.plusSeconds(3)));
+            ChoiceLedger.recordBallot(connection,voted,actor(b,"hill"),"council","yes",now.plusSeconds(4));
+            ChoiceLedger.recordResolution(connection,voted,actor(b,"hill"),"council","yes",now.plusSeconds(4));
+            save(connection,state(voted,Map.of(),Map.of("council/"+b,"yes","council","yes"),true,now.plusSeconds(5)));
+
+            assertTrue(ChoiceLedger.read(connection,a,"river",Set.of(PERSONAL)).isEmpty(),
+                    "The latest completed personal withdrawal clears the projected choice without falling back to an older run");
+            assertEquals(Map.of(PERSONAL,"yes"),ChoiceLedger.read(connection,b,"hill",Set.of(PERSONAL)),
+                    "Another member's completed ballot remains independently queryable");
+        }
+    }
     @Test void literalV2SnapshotsMigrateWithUnknownTimesAndRemainIdempotentAcrossTwoOpens()throws Exception {
         var old=instance("older",Scope.WORLD,Map.of(a,"river"),1,"1");var newer=instance("newer",Scope.WORLD,Map.of(b,"hill"),1,"1");var active=instance("active",Scope.WORLD,Map.of(a,"river"),1,"1");
         String original;
